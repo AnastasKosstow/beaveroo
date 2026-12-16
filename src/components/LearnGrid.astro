@@ -1,6 +1,8 @@
 ---
 import { Image } from 'astro:assets';
 import thumbnail from '../assets/agents-course-thumbnail.png';
+import patternsCover from '../assets/patterns-cover.svg?url';
+import { patternsHome } from '../patterns';
 
 const { locale } = Astro.locals.starlightRoute;
 const base = locale ? `/${locale}` : '';
@@ -41,4 +43,21 @@ const t = Astro.locals.t;
 			<p class="hf-learn-card__text">{t('python.description')}</p>
 		</div>
 	</a>
+
+	<a class="hf-learn-card patterns-card" href={`${base}/${patternsHome}/`}>
+		<img class="hf-learn-card__image" src={patternsCover} alt="" width="630" height="300" />
+		<div class="hf-learn-card__body">
+			<h2 class="hf-learn-card__title">{t('patterns.title')}</h2>
+			<p class="hf-learn-card__text">{t('patterns.description')}</p>
+		</div>
+	</a>
 </div>
+
+<style>
+	.patterns-card { width: 100%; min-width: 0; min-height: 12rem; container-type: inline-size; }
+	.patterns-card img { object-position: center top; }
+	@container (max-width: 25rem) {
+		.patterns-card .hf-learn-card__body { padding: 1rem; }
+		.patterns-card .hf-learn-card__title { font-size: 1.15rem; }
+	}
+</style>

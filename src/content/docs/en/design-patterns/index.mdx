@@ -1,0 +1,37 @@
+---
+title: Design Patterns in C#
+description: A design patterns course for C# developers - a catalog of patterns in four groups, what a pattern is, where the idea comes from and when it only complicates the code.
+tableOfContents: false
+---
+
+import PatternCatalog from '../../../../components/patterns/PatternCatalog.astro';
+
+Two parts of an application keep data in a cache. One stores the user in its cache, and the other looks for it in its own and does not find it. There is no bug in the logic. There are two caches, and there should have been one.
+
+Tasks like this one come back in project after project, and the most common ones have long had solutions with names. These solutions are called **design patterns**.
+
+In this course you will go through them one by one, with examples in C#. The catalog with the lessons is right below. After it you will see what a pattern is, where the idea comes from and when it gets in the way.
+
+---
+
+<PatternCatalog />
+
+## What a design pattern is
+
+A design pattern is a description of a solution to a task that comes up often. It is not a library and it does not come from NuGet.
+It is an idea. You write the code yourself, a little differently every time, depending on the project.
+
+## Where patterns come from
+
+The idea does not come from a programmer. In 1977 the architect Christopher Alexander and his colleagues published the book *A Pattern Language*. In it they describe solutions to tasks that repeat in the design of buildings and towns, for example that every room should have windows on at least two walls. Every solution has a name and the conditions under which it works.
+
+Among programmers the idea became popular in 1994, when Erich Gamma, Richard Helm, Ralph Johnson and John Vlissides published *Design Patterns: Elements of Reusable Object-Oriented Software*. The book describes 23 patterns and is known as **GoF** (Gang of Four), after the number of its authors. You will meet this abbreviation in articles and in interviews.
+
+## When they get in the way
+
+**When the task is smaller than the pattern.** When a patient is called, the number has to light up on the display. One line is enough for that: `display.Show(number)`. You can also do it with an interface, a list of subscribers and methods for subscribing and unsubscribing. Then the next developer will open several files to find out where one number is shown. There is a reason to split things like this only when the display is joined by a second display and a voice announcement.
+
+**When you use it only because you know it.** After the first few lessons it is easy to start seeing patterns everywhere. Start from the code, not from the pattern. If nothing in it gives you trouble, you do not need a pattern.
+
+---
+You need the [.NET SDK](https://dotnet.microsoft.com/download) 8 or newer and a code editor. The course expects you to be able to read C# with classes, interfaces and inheritance.

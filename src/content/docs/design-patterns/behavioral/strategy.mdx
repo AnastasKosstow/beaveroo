@@ -1,0 +1,219 @@
+---
+title: Strategy
+description: Един клас избира между няколко алгоритъма с if. Изваждаме ги в отделни класове зад общ интерфейс със Strategy, виждаме кой избира реализацията и кога в C# стига една lambda.
+---
+
+import ProcessorDiagram from '../../../../components/patterns/ProcessorDiagram.astro';
+
+## Накратко
+
+Strategy е поведенчески (behavioral) pattern, който позволява една и съща операция да се изпълнява по различни начини. Вместо един клас да съдържа всички алгоритми и да избира между тях чрез `if` или `switch`, всеки алгоритъм се отделя в собствен клас, който реализира общ интерфейс. Така основният клас просто използва подадената му стратегия, без да се интересува как точно работи тя. Това позволява лесно да добавяме или сменяме алгоритми, без да променяме основния клас.
+
+Например имаме интерфейс `IProcessor` с метод `Process()` и две негови реализации - `ConsoleProcessor` и `FileProcessor`.
+
+```csharp
+interface IProcessor
+{
+    void Process();
+}
+
+class ConsoleProcessor : IProcessor
+{
+    public void Process()
+    {
+    }
+}
+
+class FileProcessor : IProcessor
+{
+    public void Process()
+    {
+    }
+}
+```
+
+Методът `ExecuteProcessor()` приема обект от тип `IProcessor` и извиква `Process()`, без да знае коя конкретна реализация е получил.
+
+```csharp
+public void ExecuteProcessor(IProcessor processor)
+{
+    processor.Process();
+}
+```
+
+## Strategy pattern в детайли
+
+Програмата обработва данни и записва резултата някъде: днес в конзолата или във файл, утре и на трето място. Въпросът е къде стои кодът за всеки от тези варианти.
+
+### Без Strategy
+
+Без pattern-а основният клас сам съдържа всички алгоритми и избира между тях:
+
+```csharp
+class Runner
+{
+    public void Execute(string mode)
+    {
+        if (mode == "console")
+        {
+            Console.WriteLine("Processed in the console.");
+        }
+        else if (mode == "file")
+        {
+            File.WriteAllText("result.txt", "Processed.");
+            Console.WriteLine("Processed in result.txt.");
+        }
+    }
+}
+```
+
+За два алгоритъма това е приемливо. Проблемът идва със следващите: всеки нов алгоритъм добавя клон в същия метод и променя клас, който вече работи. Кодът за конзолата и кодът за файла нямат нищо общо, но стоят заедно.
+
+### Със Strategy
+
+Всеки клон отива в отделен клас зад общия интерфейс `IProcessor`:
+
+```csharp
+var runner = new Runner();
+runner.ExecuteProcessor(new ConsoleProcessor());
+runner.ExecuteProcessor(new FileProcessor());
+
+interface IProcessor
+{
+    void Process();
+}
+
+class ConsoleProcessor : IProcessor
+{
+    public void Process()
+    {
+        Console.WriteLine("Processed in the console.");
+    }
+}
+
+class FileProcessor : IProcessor
+{
+    public void Process()
+    {
+        File.WriteAllText("result.txt", "Processed.");
+        Console.WriteLine("Processed in result.txt.");
+    }
+}
+
+class Runner
+{
+    public void ExecuteProcessor(IProcessor processor)
+    {
+        processor.Process();
+    }
+}
+```
+
+Програмата отпечатва:
+
+```text
+Processed in the console.
+Processed in result.txt.
+```
+
+Кодът има три части:
+
+- **`IProcessor`** е общият интерфейс. Казва какво може всяка реализация, но не и как го прави.
+- **`ConsoleProcessor` и `FileProcessor`** са двата клона от `if`-а, всеки в свой клас. Никой от тях не знае за другия.
+- **`Runner`** е основният клас. В него вече няма `if`. Той вика `Process()` на обекта, който са му подали, и не знае коя реализация е получил.
+
+В книгите реализациите се наричат strategies, а основният клас се нарича context.
+
+<ProcessorDiagram />
+
+### Нов алгоритъм
+
+Трети алгоритъм е нов клас:
+
+```csharp
+class EmailProcessor : IProcessor
+{
+    public void Process()
+    {
+        Console.WriteLine("Processed and sent by email.");
+    }
+}
+```
+
+Подава се на същия метод: `runner.ExecuteProcessor(new EmailProcessor());`. В `Runner`, `ConsoleProcessor` и `FileProcessor` не е променен нито един ред.
+
+### Кой избира реализацията
+
+Изборът между алгоритмите не изчезва. Все някъде трябва да се реши коя реализация да се ползва. Разликата е, че това става на едно място, извън `Runner`. В истинско приложение изборът идва от настройка, а тук идва от командния ред:
+
+```csharp
+var processors = new Dictionary<string, IProcessor>
+{
+    ["console"] = new ConsoleProcessor(),
+    ["file"] = new FileProcessor(),
+};
+
+var mode = args.Length > 0 ? args[0] : "console";
+
+var runner = new Runner();
+runner.ExecuteProcessor(processors[mode]);
+```
+
+`args` са аргументите от командния ред, тоест всичко след `--`. Стартирана с `dotnet run -- file`, програмата отпечатва:
+
+```text
+Processed in result.txt.
+```
+
+Без аргумент се ползва `ConsoleProcessor`. Нова реализация се добавя с един ред в речника.
+
+### Същото с dependency injection
+
+В ASP.NET Core обектите се създават от контейнера за **dependency injection** (DI). От .NET 8 нататък всяка реализация може да се регистрира под свой ключ:
+
+```csharp
+builder.Services
+    .AddKeyedSingleton<IProcessor, ConsoleProcessor>("console")
+    .AddKeyedSingleton<IProcessor, FileProcessor>("file");
+```
+
+После реализацията се взима по ключ с `GetRequiredKeyedService<IProcessor>("file")`. Това е изборът от речника, само че го прави контейнерът.
+
+### Когато стига една lambda
+
+`IProcessor` има един метод, а реализациите нямат полета. За толкова прост алгоритъм C# има по-кратък запис: методът приема функция вместо обект.
+
+```csharp
+public void Execute(Action process)
+{
+    process();
+}
+```
+
+Алгоритъмът се подава като lambda:
+
+```csharp
+runner.Execute(
+    () => Console.WriteLine("Processed in the console."));
+```
+
+Така работи и самият .NET: `OrderBy(p => p.Name)` знае как се сортира, а по какво да сравнява, му казваш ти. Интерфейс и класове си струват, когато алгоритъмът има собствени данни, когато искаш да го тестваш отделно или когато се ползва на няколко места.
+
+### Обратната страна
+
+**Повече типове за същата работа.** Един метод с `if` стана интерфейс и няколко класа. Ако алгоритмите са два-три, кратки са и не се променят, `if`-ът се чете по-лесно.
+
+**Изборът се мести, но не изчезва.** Който избира реализацията, трябва да знае какви има и по какво се различават.
+
+**Реализацията вижда само това, което ѝ подадеш.** `Process()` няма параметри. Ако на алгоритъма му трябват данни, той ги получава през конструктора си или през параметър на `Process()`.
+
+### Обобщение
+
+- **Strategy** изважда алгоритмите от класа, който ги ползва, в отделни класове с общ интерфейс. При нас това са `ConsoleProcessor` и `FileProcessor` зад `IProcessor`.
+- Основният клас получава реализацията отвън и не знае коя е.
+- Нов алгоритъм е нов клас. `Runner` и останалите реализации не се променят.
+- Изборът не изчезва. Мести се на едно място: речник, настройка или DI контейнера.
+- Когато алгоритъмът е един израз, стигат `Action` и lambda.
+- За два-три кратки алгоритъма, които не се променят, остави `if` или `switch`.
+
+Останалите patterns са в [каталога](/design-patterns/). Уроците не зависят един от друг, затова продължи с който ти трябва.

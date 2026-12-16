@@ -21,6 +21,10 @@ export const courses: Course[] = [
 		huggingFace: true,
 	},
 	{
+		id: 'design-patterns',
+		title: 'patterns.title',
+	},
+	{
 		id: 'python-for-dotnet',
 		title: 'python.title',
 		progress: {

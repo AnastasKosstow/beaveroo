@@ -43,6 +43,8 @@
   "course.title": "AI Agents Course",
   "python.title": "Python за .NET програмисти",
   "python.description": "Научи Python през това, което вече знаеш от C# и .NET",
+  "patterns.title": "Design Patterns in C#",
+  "patterns.description": "Научи кога един pattern опростява кода и кога само добавя класове",
   "header.linksLabel": "Допълнителни връзки",
   "header.switchLanguageLabel": "EN",
   "header.switchLanguageTitle": "English version",

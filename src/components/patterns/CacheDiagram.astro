@@ -1,0 +1,70 @@
+---
+const en = Astro.locals.starlightRoute.locale === 'en';
+const empty = en ? 'empty' : 'празен';
+const diagrams = [
+	{
+		shared: false,
+		title: en ? 'Two separate caches' : 'Два отделни кеша',
+		result: en ? 'What first stores, second does not find.' : 'Записаното през first не се намира през second.',
+		caches: [{ y: 35, item: 'user:42' }, { y: 105, item: empty }],
+	},
+	{
+		shared: true,
+		title: en ? 'One shared cache' : 'Един общ кеш',
+		result: en ? 'first and second work with the same object.' : 'first и second работят с един и същ обект.',
+		caches: [{ y: 70, item: 'user:42' }],
+	},
+];
+---
+
+<div class="comparison not-content">
+	{diagrams.map(({ shared, title, result, caches }) => (
+		<figure class:list={{ shared }}>
+			<figcaption>{title}</figcaption>
+			<svg viewBox="0 0 296 140" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none">
+				<path stroke="var(--sl-color-gray-3)" d={shared
+					? 'M82 35H104L128 70H150M82 105H104L128 70'
+					: 'M82 35H150M82 105H150'} />
+				{['first', 'second'].map((name, i) => (
+					<g transform={`translate(45 ${35 + i * 70})`}>
+						<rect x="-37" y="-17" width="74" height="34" rx="7" fill="var(--sl-color-bg)" />
+						<text y="5">{name}</text>
+					</g>
+				))}
+				{caches.map(({ y, item }) => (
+					<g transform={`translate(220 ${y})`}>
+						<path stroke="var(--sl-color-gray-3)" d="M-76-5l8 5-8 5" />
+						<rect x="-66" y="-25" width="132" height="50" rx="9" stroke="var(--tone)" fill="var(--sl-color-bg)" />
+						<text y="-3">InMemoryCache</text>
+						<text y="15" class="item">{item}</text>
+					</g>
+				))}
+			</svg>
+			<p>{result}</p>
+		</figure>
+	))}
+</div>
+
+<style>
+	.comparison {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+		gap: 1rem;
+		margin-block: 1.5rem;
+	}
+	figure {
+		--tone: var(--co-quiz-incorrect-fg);
+		margin: 0;
+		padding: 1rem;
+		border: 1px solid var(--sl-color-hairline);
+		border-radius: 1rem;
+		background: var(--co-surface);
+		text-align: center;
+	}
+	.shared { --tone: var(--co-accent-text); }
+	figcaption { color: var(--tone); font-size: 1rem; font-weight: 800; }
+	svg { width: 100%; max-width: 22rem; margin: 0.5rem auto; display: block; }
+	text { text-anchor: middle; font: 600 13px var(--sl-font-mono); stroke: none; fill: currentColor; }
+	.item { font-size: 12px; fill: var(--tone); }
+	p { font-size: 0.875rem; margin: 0; }
+</style>

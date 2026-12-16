@@ -1,0 +1,227 @@
+---
+title: Outbox
+description: The order is saved in the database, and the other system never hears about it. We store the message in the same database and the same transaction with Outbox, send it separately and see why it sometimes arrives twice.
+---
+
+import OutboxDiagram from '../../../../../components/patterns/OutboxDiagram.astro';
+
+## In short
+
+Outbox is an architectural pattern that guarantees that a message to another system will not be lost once the data has been saved in the database. Instead of saving the data and sending the message right away, the code also saves the message as a row in a separate table, in the same transaction as the data. A separate relay reads the table later, sends the messages and marks them as sent. This way the data and the message are either saved together, or neither of them is saved.
+
+For example, we have a table `Orders` for the orders and a table `Outbox` for the messages. The order and the message about it are saved with one `SaveChanges()`, which means in one transaction.
+
+```csharp
+db.Orders.Add(order);
+db.Outbox.Add(new OutboxMessage { Text = "Order created" });
+db.SaveChanges();
+```
+
+The relay takes the unsent messages, sends them and marks them as sent.
+
+```csharp
+foreach (var message in db.Outbox.Where(m => !m.Sent).ToList())
+{
+    sender.Send(message.Text);
+    message.Sent = true;
+    db.SaveChanges();
+}
+```
+
+## Outbox pattern in depth
+
+The application accepts an order: it saves it in its own database and tells another system about it, for example the warehouse. The database and the other system have no shared transaction.
+
+### Without Outbox
+
+Without the pattern the code saves the order and sends the message right away:
+
+```csharp
+db.Orders.Add(order);
+db.SaveChanges();
+
+sender.Send("Order created");
+```
+
+These are two writes to two separate systems, and nothing guarantees that once the first one has succeeded, the second one will succeed too. If the other system does not answer or the program stops between the two lines, the order is in the database and there is no message about it. If you swap the lines, you only turn the problem around: then a message can leave for an order that was not saved.
+
+The two quick fixes do not help:
+
+- **A transaction around the two lines.** The transaction belongs to the database. It can undo a row in a table, but not a message that has already left over the network.
+- **Retries.** They help with an outage of a second or two. If the program restarts, the retries are gone, because they exist only in memory.
+
+### With Outbox
+
+The only place that survives a restart and in which the transaction really holds is the application's own database. That is why the message goes there. The database has two tables, `Orders` and `Outbox`:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+
+class Order
+{
+    public int Id { get; set; }
+    public required string Product { get; set; }
+}
+
+class OutboxMessage
+{
+    public int Id { get; set; }
+    public required string Text { get; set; }
+    public bool Sent { get; set; }
+}
+
+class ShopDb : DbContext
+{
+    public DbSet<Order> Orders { get; set; }
+    public DbSet<OutboxMessage> Outbox { get; set; }
+
+    protected override void OnConfiguring(
+        DbContextOptionsBuilder options) =>
+        options.UseSqlite("Data Source=shop.db");
+}
+```
+
+The example works with EF Core and SQLite, with the `Microsoft.EntityFrameworkCore.Sqlite` package. Every `DbSet` is a table, and the database is the file `shop.db`. `OutboxMessage` is one message that is waiting to be sent: its text and whether it has already left.
+
+The other system is on another server. In the example the connection to it is a class that can be broken on purpose:
+
+```csharp
+// Stands in for the connection to the other system.
+class Sender
+{
+    public bool IsDown { get; set; }
+    public bool LosesReply { get; set; }
+    public List<string> Delivered { get; } = [];
+
+    public void Send(string message)
+    {
+        if (IsDown)
+            throw new TimeoutException("No answer.");
+
+        Delivered.Add(message);
+
+        if (LosesReply)
+            throw new TimeoutException("No answer.");
+    }
+}
+```
+
+With `IsDown` the message does not reach the other system at all. With `LosesReply` it does, but the reply is lost on the way back. In both cases the one who sends sees the same thing: a `TimeoutException`.
+
+And here is the program:
+
+```csharp
+using var db = new ShopDb();
+db.Database.EnsureDeleted();
+db.Database.EnsureCreated();
+
+var sender = new Sender { IsDown = true };
+var order = new Order { Product = "Keyboard" };
+
+db.Orders.Add(order);
+db.Outbox.Add(new OutboxMessage { Text = "Order created" });
+db.SaveChanges();
+Report();
+
+SendPending();
+Report();
+
+sender.IsDown = false;
+SendPending();
+Report();
+
+void SendPending()
+{
+    var pending = db.Outbox
+        .Where(m => !m.Sent)
+        .OrderBy(m => m.Id)
+        .ToList();
+
+    foreach (var message in pending)
+    {
+        try
+        {
+            sender.Send(message.Text);
+        }
+        catch (TimeoutException e)
+        {
+            Console.WriteLine($"Not sent: {e.Message}");
+            return;
+        }
+
+        message.Sent = true;
+        db.SaveChanges();
+    }
+}
+
+void Report() => Console.WriteLine(
+    $"Orders: {db.Orders.Count()}, " +
+    $"waiting: {db.Outbox.Count(m => !m.Sent)}, " +
+    $"delivered: {sender.Delivered.Count}");
+```
+
+The program prints:
+
+```text
+Orders: 1, waiting: 1, delivered: 0
+Not sent: No answer.
+Orders: 1, waiting: 1, delivered: 0
+Orders: 1, waiting: 0, delivered: 1
+```
+
+The code has three parts:
+
+- **The write** adds the order and the message about it with one `SaveChanges()`. EF Core runs every `SaveChanges()` in one transaction: either both rows go in, or neither does. This code does not talk to the other system.
+- **`SendPending()`** is the relay. It takes the unsent messages from the oldest to the newest and sends them one by one, and after every successful send it marks the row as sent. On an error it stops, so that a newer message does not overtake an older one, and the unsent message stays in the table for the next time.
+- **`Report()`** shows the state after every step.
+
+The first line of the output is the moment the order is accepted. The other system is down, and the message is waiting in the table. The first pass of the relay fails, but nothing is lost. On the second pass the system is up again and the message reaches it.
+
+The first three lines of the program create the database from scratch, so that every run starts with empty tables. A real application does not have them: if it stops halfway, the message stays in the database and the relay finds it on the next start.
+
+In articles the pattern also appears as Transactional Outbox, and the code that reads the table and sends is called a message relay.
+
+<OutboxDiagram />
+
+### The same message twice
+
+With `LosesReply` in place of `IsDown` in both places in the program, it prints:
+
+```text
+Orders: 1, waiting: 1, delivered: 0
+Not sent: No answer.
+Orders: 1, waiting: 1, delivered: 1
+Orders: 1, waiting: 0, delivered: 2
+```
+
+The other system has two messages for one order. On the first pass it received the message, but the relay did not get a reply and did not mark it as sent. On the second pass it sent it again.
+
+The relay has no other choice. After a `TimeoutException` it does not know whether the message arrived, and if it does not send it again, it risks losing it. That is why Outbox promises that the message will arrive **at least once**, not exactly once.
+
+Repeats are handled by the receiver. Every message carries its number (`message.Id`), and the receiver keeps track of the numbers it has already processed and skips the repeats. A receiver for which a repeated message changes nothing is called idempotent.
+
+### The relay in a real application
+
+In the example `SendPending()` is called by hand. In a real application the relay runs in the background and goes through the table every few seconds. In ASP.NET Core `BackgroundService` is used for this. You will meet two more things:
+
+- **Message broker.** Between the relay and the receiver there is often a queue such as RabbitMQ or Azure Service Bus. For Outbox the difference is small: the relay calls it instead of `sender.Send`.
+- **Ready-made outbox.** MassTransit, Wolverine and NServiceBus have a built-in outbox that works with EF Core. Before you write the table and the relay yourself, check whether the library you send messages with already does it.
+
+### The flip side
+
+**The other system finds out with a delay.** The message leaves when the relay goes through the table, not at the moment of the write. Usually that is seconds. If the other system is down, the delay is as long as it is down. If you need an answer right away, for example whether the item is in stock, that is a question to the other system, not a message for it. Outbox does not help there.
+
+**The receiver has to recognize repeats.** "At least once" means that sometimes it is twice. If the receiver is someone else's system, see whether it accepts a unique request number. If it does not, the repeats will reach it.
+
+**The table and the relay need maintenance.** Sent rows pile up and have to be deleted. A message that never goes through blocks all the ones after it, so keep an eye on how long the oldest row has been waiting. If the application runs in two copies, the two relays read the same rows and send them twice.
+
+### Summary
+
+- A write to the database and a message to another system are two separate operations. One can succeed while the other does not.
+- The database transaction does not reach the other system. It undoes a row in a table, but not a message that has already left.
+- **Outbox** saves the message as a row in the same database and the same transaction as the data. For us these are the tables `Orders` and `Outbox` in `ShopDb`.
+- A separate relay sends the messages later and marks them as sent.
+- The message arrives at least once. The receiver has to recognize repeats, for example by the message number.
+- If both writes are in one database, a transaction is enough. If the message may be lost, a `try`/`catch` and a line in the log are enough.
+
+The rest of the patterns are in the [catalog](/en/design-patterns/). The lessons do not depend on each other, so continue with whichever one you need.

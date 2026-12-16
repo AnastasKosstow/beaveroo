@@ -38,6 +38,8 @@ export const collections = {
         'course.title': z.string().optional(),
         'python.title': z.string().optional(),
         'python.description': z.string().optional(),
+        'patterns.title': z.string().optional(),
+        'patterns.description': z.string().optional(),
         'header.linksLabel': z.string().optional(),
         'header.switchLanguageLabel': z.string().optional(),
         'header.switchLanguageTitle': z.string().optional(),

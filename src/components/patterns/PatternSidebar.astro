@@ -1,0 +1,62 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import { slugOf } from '../../courses';
+import { patternGroups, patternsHome } from '../../patterns';
+
+const { id, locale, sidebar } = Astro.locals.starlightRoute;
+const current = slugOf(id, locale);
+const home = sidebar[0];
+const soon = Astro.locals.t('track.soon');
+---
+
+<ul class="top-level patterns-nav">
+	{home?.type === 'link' && (
+		<li><a class="large" href={home.href} aria-current={home.isCurrent ? 'page' : undefined}>{home.label}</a></li>
+	)}
+	{patternGroups.map(({ label, patterns }, index) => (
+		<li>
+			<details open={current === patternsHome ? index === 0 : patterns.some(p => p.slug === current)}>
+				<summary>
+					<span class="large">{label}</span>
+					<Icon name="right-caret" class="caret" size="1.25rem" />
+				</summary>
+				<ul>
+					{patterns.map(({ label, slug }) => (
+						<li>
+							{slug ? (
+								<a href={`${locale ? `/${locale}` : ''}/${slug}/`} aria-current={slug === current ? 'page' : undefined}>
+									{label}
+								</a>
+							) : (
+								<span class="planned" title={soon}>
+									{label}
+									<svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" fill="none" role="img" aria-label={soon}>
+										<circle cx="8" cy="8" r="6.5" /><path d="M8 4v4l3 2" />
+									</svg>
+								</span>
+							)}
+						</li>
+					))}
+				</ul>
+			</details>
+		</li>
+	))}
+</ul>
+
+<style>
+	ul { list-style: none; padding: 0; }
+	summary, .planned { display: flex; align-items: center; justify-content: space-between; }
+	summary { cursor: pointer; }
+	summary::-webkit-details-marker { display: none; }
+	a { text-decoration: none; }
+	.patterns-nav ul li a::before { content: none; }
+	.patterns-nav ul li a:not([aria-current]) { color: var(--co-accent-text); }
+	.planned {
+		gap: 0.5rem;
+		padding: 0.45rem 0.65rem;
+		font-size: 0.875rem;
+		line-height: 1.45;
+		color: var(--sl-color-gray-3);
+	}
+	svg { flex-shrink: 0; }
+</style>

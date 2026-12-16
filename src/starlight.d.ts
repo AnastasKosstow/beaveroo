@@ -3,6 +3,8 @@ declare namespace StarlightApp {
     'course.title': string;
     'python.title': string;
     'python.description': string;
+    'patterns.title': string;
+    'patterns.description': string;
     'header.linksLabel': string;
     'header.switchLanguageLabel': string;
     'header.switchLanguageTitle': string;
