@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 630 300" fill="none">
+  <defs>
+    <linearGradient id="board" x2="1" y2="1">
+      <stop stop-color="#144e54"/>
+      <stop offset=".6" stop-color="#172b51"/>
+      <stop offset="1" stop-color="#241c46"/>
+    </linearGradient>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="9" r="1.2" fill="#bde4ff" opacity=".25"/>
+    </pattern>
+    <g id="cube" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+      <path d="M0-30 28-15V15L0 30-28 15V-15Z" fill="#111f3b"/>
+      <path d="M0-30 28-15 0 0-28-15Z" fill="currentColor" fill-opacity=".65"/>
+      <path d="M0 0 28-15V15L0 30Z" fill="currentColor" fill-opacity=".25"/>
+    </g>
+  </defs>
+  <path fill="url(#board)" d="M0 0h630v300H0z"/>
+  <path fill="url(#dots)" d="M0 0h630v300H0z"/>
+  <g stroke-width="3" stroke-linejoin="round">
+    <path stroke="#5eead4" d="M0 80h95m0-30 90 30-90 30m90-30h90"/>
+    <path stroke="#93c5fd" d="M350 80h77l96-38h107M427 80l96 38h107"/>
+    <path stroke="#b9dafa" opacity=".5" d="M315 0v150m-130-70v100M427 0v80" stroke-dasharray="5 6"/>
+    <path fill="#112941" stroke="#99f6e4" d="M315 19 369 49V111L315 141 261 111V49Z"/>
+    <path stroke="#ccfbf1" stroke-linecap="round" stroke-width="7" d="M307 64a21 21 0 1 0 0 32"/>
+    <path stroke="#5eead4" stroke-width="5" d="M324 61l-6 38m23-38-6 38m-22-26h34m-36 14h34"/>
+  </g>
+  <use href="#cube" transform="translate(95 45) scale(.74)" color="#99f6e4"/>
+  <use href="#cube" transform="translate(95 115) scale(.74)" color="#99f6e4"/>
+  <use href="#cube" x="185" y="80" color="#2dd4bf"/>
+  <use href="#cube" x="427" y="80" color="#60a5fa"/>
+  <use href="#cube" transform="translate(523 42) scale(.8)" color="#fde68a"/>
+  <use href="#cube" transform="translate(523 118) scale(.8)" color="#fde68a"/>
+</svg>

@@ -1,0 +1,108 @@
+---
+import { patternGroups } from '../../patterns';
+import PatternIcon from './PatternIcon.astro';
+
+const { locale } = Astro.locals.starlightRoute;
+const soon = Astro.locals.t('track.soon');
+---
+
+<div class="pattern-catalog not-content">
+	<div class="groups">
+		{patternGroups.map(group => (
+			<section class={group.name}>
+				<header>
+					<h2>{group.name}</h2>
+					<p>{group[locale === 'en' ? 'en' : 'bg']}</p>
+				</header>
+				<ul>
+					{group.patterns.map(({ name, slug }) => {
+						const Tile = slug ? 'a' : 'span';
+						return (
+							<li>
+								<Tile class="tile" href={slug ? `${locale ? `/${locale}` : ''}/${slug}/` : undefined} title={slug ? undefined : soon}>
+									<PatternIcon name={name} />
+									<span>{name}</span>
+									{slug ? (
+										<svg class="arrow" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" fill="none">
+											<path d="M3 8h10M8 3l5 5-5 5" />
+										</svg>
+									) : <span class="sr-only"> — {soon}</span>}
+								</Tile>
+							</li>
+						);
+					})}
+				</ul>
+			</section>
+		))}
+	</div>
+</div>
+
+<style>
+	/* Only the page that shows the catalog gets the wider column, so the other courses keep theirs. */
+	:global(html:has(.pattern-catalog)) { --sl-content-width: 74rem; }
+	:global(.sl-markdown-content:has(.pattern-catalog) > p) { max-width: 74ch; }
+	.pattern-catalog { container-type: inline-size; margin-block: 1.75rem 2.5rem; }
+	.groups { display: grid; gap: 1.5rem 1rem; }
+	.Creational { --ink: var(--co-accent-text); }
+	.Structural { --ink: var(--co-blue); }
+	.Behavioral { --ink: var(--co-amber); }
+	.Architectural { --ink: var(--co-violet); }
+	header { border-top: 3px solid var(--ink); padding-top: 0.7rem; }
+	h2 { color: var(--sl-color-white); font-size: 1.15rem; margin: 0; }
+	p { font-size: 0.875rem; line-height: 1.55; margin: 0.5rem 0 0; }
+	ul {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(6.25rem, 100%), 1fr));
+		grid-auto-rows: 8.25rem;
+		gap: 0.4rem;
+		list-style: none;
+		padding: 0;
+		margin: 1rem 0 0;
+	}
+	/* A group with a single tile keeps the tile width of the groups above it. */
+	.Architectural ul { grid-template-columns: repeat(auto-fill, minmax(min(6.25rem, 100%), 1fr)); }
+	.tile {
+		position: relative;
+		display: grid;
+		grid-template-rows: 3.75rem auto;
+		justify-items: center;
+		align-items: center;
+		height: 100%;
+		background: var(--co-surface);
+		border: 1px solid var(--sl-color-hairline);
+		border-radius: 0.9rem;
+		padding: 0.45rem 0.2rem;
+		color: var(--sl-color-gray-3);
+		text-align: center;
+		font-size: 0.77rem;
+		font-weight: 700;
+		line-height: 1.35;
+		overflow-wrap: anywhere;
+	}
+	.tile > span:first-of-type { color: var(--sl-color-gray-2); align-self: start; padding-top: 0.35rem; }
+	a.tile { border-color: var(--ink); background: var(--co-accent-soft); text-decoration: none; }
+	a.tile > span:first-of-type, .arrow { color: var(--ink); }
+	a.tile:hover, a.tile:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+	.arrow { position: absolute; top: 0.35rem; right: 0.35rem; }
+	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	@container (min-width: 43rem) {
+		.groups { grid-template-columns: 2fr 2fr 3fr; row-gap: 0; }
+		section { display: grid; grid-row: span 2; grid-template-rows: subgrid; min-width: 0; }
+		ul, .Architectural ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.Behavioral ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+		/* The fourth group starts a second shelf under the first column. */
+		.Architectural { margin-top: 1.5rem; }
+	}
+	@container (min-width: 52rem) {
+		.groups { grid-template-columns: 1fr 1fr 2fr; }
+		.Behavioral ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	}
+	/* All four groups on one row: nine tile columns, split 2 + 2 + 3 + 2. */
+	@container (min-width: 56rem) {
+		.groups { grid-template-columns: 2fr 2fr 3fr 2fr; }
+		.Behavioral ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+		.Architectural { margin-top: 0; }
+		/* On the narrowest one-row layout the labels shrink a little, so "Responsibility" stays in one piece. */
+		.tile { font-size: clamp(0.7rem, 1.27cqw, 0.77rem); }
+	}
+</style>

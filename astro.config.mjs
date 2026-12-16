@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { patternGroups, patternsHome } from './src/patterns.ts';
 
 export default defineConfig({
   site: 'https://beaveroo.tech',
@@ -286,6 +287,12 @@ export default defineConfig({
           translations: { en: 'Unit 3. From LINQ to comprehensions' },
           slug: 'python-for-dotnet/unit-3/linq-to-comprehensions',
         },
+
+        // PatternSidebar also shows the planned lessons, without links.
+        { label: 'Въведение и каталог', translations: { en: 'Introduction and catalog' }, slug: patternsHome },
+        ...patternGroups.flatMap(({ patterns }) =>
+          patterns.flatMap(({ slug, label }) => slug ? [{ slug, label }] : [])
+        ),
       ],
     }),
   ],

@@ -1,0 +1,219 @@
+---
+title: Strategy
+description: One class chooses between several algorithms with an if. We move them into separate classes behind a common interface with Strategy, see who chooses the implementation and when a lambda is enough in C#.
+---
+
+import ProcessorDiagram from '../../../../../components/patterns/ProcessorDiagram.astro';
+
+## In short
+
+Strategy is a behavioral pattern that lets the same operation be performed in different ways. Instead of one class containing all the algorithms and choosing between them with an `if` or a `switch`, every algorithm is moved into its own class that implements a common interface. This way the main class simply uses the strategy passed to it, without caring how exactly it works. This makes it easy to add or swap algorithms without changing the main class.
+
+For example, we have an interface `IProcessor` with a method `Process()` and two implementations of it - `ConsoleProcessor` and `FileProcessor`.
+
+```csharp
+interface IProcessor
+{
+    void Process();
+}
+
+class ConsoleProcessor : IProcessor
+{
+    public void Process()
+    {
+    }
+}
+
+class FileProcessor : IProcessor
+{
+    public void Process()
+    {
+    }
+}
+```
+
+The method `ExecuteProcessor()` accepts an object of type `IProcessor` and calls `Process()` without knowing which concrete implementation it received.
+
+```csharp
+public void ExecuteProcessor(IProcessor processor)
+{
+    processor.Process();
+}
+```
+
+## Strategy pattern in depth
+
+The program processes data and writes the result somewhere: today to the console or to a file, tomorrow to a third place. The question is where the code for each of these variants lives.
+
+### Without Strategy
+
+Without the pattern the main class contains all the algorithms itself and chooses between them:
+
+```csharp
+class Runner
+{
+    public void Execute(string mode)
+    {
+        if (mode == "console")
+        {
+            Console.WriteLine("Processed in the console.");
+        }
+        else if (mode == "file")
+        {
+            File.WriteAllText("result.txt", "Processed.");
+            Console.WriteLine("Processed in result.txt.");
+        }
+    }
+}
+```
+
+For two algorithms this is acceptable. The problem comes with the next ones: every new algorithm adds a branch to the same method and changes a class that already works. The code for the console and the code for the file have nothing in common, yet they live together.
+
+### With Strategy
+
+Every branch goes into a separate class behind the common interface `IProcessor`:
+
+```csharp
+var runner = new Runner();
+runner.ExecuteProcessor(new ConsoleProcessor());
+runner.ExecuteProcessor(new FileProcessor());
+
+interface IProcessor
+{
+    void Process();
+}
+
+class ConsoleProcessor : IProcessor
+{
+    public void Process()
+    {
+        Console.WriteLine("Processed in the console.");
+    }
+}
+
+class FileProcessor : IProcessor
+{
+    public void Process()
+    {
+        File.WriteAllText("result.txt", "Processed.");
+        Console.WriteLine("Processed in result.txt.");
+    }
+}
+
+class Runner
+{
+    public void ExecuteProcessor(IProcessor processor)
+    {
+        processor.Process();
+    }
+}
+```
+
+The program prints:
+
+```text
+Processed in the console.
+Processed in result.txt.
+```
+
+The code has three parts:
+
+- **`IProcessor`** is the common interface. It says what every implementation can do, but not how it does it.
+- **`ConsoleProcessor` and `FileProcessor`** are the two branches of the `if`, each in its own class. Neither of them knows about the other.
+- **`Runner`** is the main class. There is no `if` in it any more. It calls `Process()` on the object it was given and does not know which implementation it received.
+
+In books the implementations are called strategies, and the main class is called the context.
+
+<ProcessorDiagram />
+
+### A new algorithm
+
+A third algorithm is a new class:
+
+```csharp
+class EmailProcessor : IProcessor
+{
+    public void Process()
+    {
+        Console.WriteLine("Processed and sent by email.");
+    }
+}
+```
+
+It is passed to the same method: `runner.ExecuteProcessor(new EmailProcessor());`. Not a single line was changed in `Runner`, `ConsoleProcessor` or `FileProcessor`.
+
+### Who chooses the implementation
+
+The choice between the algorithms does not disappear. Somewhere it still has to be decided which implementation to use. The difference is that this happens in one place, outside `Runner`. In a real application the choice comes from a setting, and here it comes from the command line:
+
+```csharp
+var processors = new Dictionary<string, IProcessor>
+{
+    ["console"] = new ConsoleProcessor(),
+    ["file"] = new FileProcessor(),
+};
+
+var mode = args.Length > 0 ? args[0] : "console";
+
+var runner = new Runner();
+runner.ExecuteProcessor(processors[mode]);
+```
+
+`args` are the command-line arguments, which means everything after `--`. Started with `dotnet run -- file`, the program prints:
+
+```text
+Processed in result.txt.
+```
+
+Without an argument `ConsoleProcessor` is used. A new implementation is added with one line in the dictionary.
+
+### The same with dependency injection
+
+In ASP.NET Core objects are created by the **dependency injection** (DI) container. From .NET 8 on, every implementation can be registered under its own key:
+
+```csharp
+builder.Services
+    .AddKeyedSingleton<IProcessor, ConsoleProcessor>("console")
+    .AddKeyedSingleton<IProcessor, FileProcessor>("file");
+```
+
+After that an implementation is taken by its key with `GetRequiredKeyedService<IProcessor>("file")`. This is the choice from the dictionary, except that the container makes it.
+
+### When a lambda is enough
+
+`IProcessor` has one method, and the implementations have no fields. For an algorithm this simple C# has a shorter form: the method accepts a function instead of an object.
+
+```csharp
+public void Execute(Action process)
+{
+    process();
+}
+```
+
+The algorithm is passed as a lambda:
+
+```csharp
+runner.Execute(
+    () => Console.WriteLine("Processed in the console."));
+```
+
+.NET itself works this way: `OrderBy(p => p.Name)` knows how to sort, and you tell it what to compare by. An interface and classes are worth it when the algorithm has its own data, when you want to test it separately or when it is used in several places.
+
+### The flip side
+
+**More types for the same work.** One method with an `if` became an interface and several classes. If there are two or three algorithms, they are short and they do not change, the `if` is easier to read.
+
+**The choice moves, but it does not disappear.** Whoever chooses the implementation has to know which ones exist and how they differ.
+
+**An implementation sees only what you pass to it.** `Process()` has no parameters. If the algorithm needs data, it receives it through its constructor or through a parameter of `Process()`.
+
+### Summary
+
+- **Strategy** takes the algorithms out of the class that uses them and moves them into separate classes with a common interface. For us these are `ConsoleProcessor` and `FileProcessor` behind `IProcessor`.
+- The main class receives the implementation from outside and does not know which one it is.
+- A new algorithm is a new class. `Runner` and the other implementations do not change.
+- The choice does not disappear. It moves to one place: a dictionary, a setting or the DI container.
+- When the algorithm is one expression, an `Action` and a lambda are enough.
+- For two or three short algorithms that do not change, keep the `if` or the `switch`.
+
+The rest of the patterns are in the [catalog](/en/design-patterns/). The lessons do not depend on each other, so continue with whichever one you need.

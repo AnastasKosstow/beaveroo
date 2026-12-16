@@ -1,0 +1,225 @@
+---
+title: Singleton
+description: Две части на приложението си създават по един кеш и записаното в единия не се намира в другия. Правим кеша Singleton, пускаме го с много threads и го сравняваме с AddSingleton в ASP.NET Core.
+---
+
+import CacheDiagram from '../../../../components/patterns/CacheDiagram.astro';
+
+## Накратко
+
+Singleton е създаващ (creational) pattern, който гарантира, че от един клас съществува само един обект. Вместо всяка част от кода да създава свой обект с `new`, класът сам създава единствения обект и го дава през статично свойство. Конструкторът му е `private`, затова извън класа втори обект не може да бъде създаден. Така целият код работи с един и същ обект.
+
+Например имаме клас `InMemoryCache` с `private` конструктор и статично свойство `Instance`.
+
+```csharp
+class InMemoryCache
+{
+    private InMemoryCache()
+    {
+    }
+
+    public static InMemoryCache Instance { get; } = new();
+}
+```
+
+Всяко четене на `InMemoryCache.Instance` връща един и същ обект, а `new InMemoryCache()` извън класа не се компилира.
+
+```csharp
+var first = InMemoryCache.Instance;
+var second = InMemoryCache.Instance;
+
+Console.WriteLine(ReferenceEquals(first, second)); // True
+```
+
+## Singleton pattern в детайли
+
+In-memory cache пази в паметта данни, които се взимат бавно, например от база данни, за да не се зареждат при всяка заявка. Има смисъл само ако цялото приложение ползва един и същ кеш.
+
+### Без Singleton
+
+Без pattern-а `InMemoryCache` е обикновен клас и всяка част от кода си създава свой обект:
+
+```csharp
+var first = new InMemoryCache();
+var second = new InMemoryCache();
+
+first.Set("user:42", "Maria");
+
+Console.WriteLine(second.Get("user:42") ?? "not found");
+
+class InMemoryCache
+{
+    private readonly Dictionary<string, string> _items = new();
+
+    public void Set(string key, string value) =>
+        _items[key] = value;
+
+    public string? Get(string key) =>
+        _items.TryGetValue(key, out var value) ? value : null;
+}
+```
+
+Програмата отпечатва:
+
+```text
+not found
+```
+
+Стойността е записана през `first`, а `second` не я намира. Всяко `new InMemoryCache()` създава отделен кеш със собствен речник `_items`. Двете части на програмата зареждат едни и същи данни по два пъти и ги държат два пъти в паметта, а промяна в единия кеш не стига до другия.
+
+Най-простото решение е кешът да се създаде на едно място и да се подаде на всички, които го ползват. То обаче разчита на внимание: нищо не пречи на някого да напише `new InMemoryCache()` в друг файл и кодът пак ще се компилира.
+
+### Със Singleton
+
+Singleton премества правилото в самия клас. `InMemoryCache` сам създава единствения си обект и не позволява втори:
+
+```csharp
+var first = InMemoryCache.Instance;
+var second = InMemoryCache.Instance;
+
+first.Set("user:42", "Maria");
+
+Console.WriteLine(second.Get("user:42") ?? "not found");
+
+class InMemoryCache
+{
+    private readonly Dictionary<string, string> _items = new();
+
+    private InMemoryCache()
+    {
+    }
+
+    public static InMemoryCache Instance { get; } = new();
+
+    public void Set(string key, string value) =>
+        _items[key] = value;
+
+    public string? Get(string key) =>
+        _items.TryGetValue(key, out var value) ? value : null;
+}
+```
+
+Програмата отпечатва:
+
+```text
+Maria
+```
+
+В класа има две важни неща:
+
+- **Конструкторът е `private`.** Извън класа никой не може да напише `new InMemoryCache()`.
+- **Единственият обект е в `Instance`.** Свойството е `static`, затова се чете през името на класа: `InMemoryCache.Instance`. .NET изпълнява `= new()` само веднъж, а понеже свойството няма `set`, обектът не може да бъде подменен.
+
+Опит за втори кеш извън класа спира още при компилация:
+
+```text wrap
+error CS0122: 'InMemoryCache.InMemoryCache()' is inaccessible due to its protection level
+```
+
+При `Instance` има един капан. `Instance { get; } = new();` създава обекта веднъж и го пази. `Instance => new();` изглежда почти същото, но създава нов кеш при всяко четене и програмата пак отпечатва `not found`.
+
+<CacheDiagram />
+
+### Много threads едновременно
+
+В уеб приложение заявките се обработват от различни threads и стигат до кеша едновременно. Тогава нещо може да се обърка на три места: при създаването на кеша, при записа в него и при зареждането на липсваща стойност.
+
+#### Създаването на кеша
+
+При нас то е безопасно. .NET гарантира, че `= new()` на статично свойство се изпълнява само веднъж, колкото и threads да прочетат `Instance` едновременно.
+
+В чужд код често ще срещнеш друг вариант, в който обектът се създава при първото поискване:
+
+```csharp
+// Unsafe when two threads arrive together.
+private static InMemoryCache? _instance;
+public static InMemoryCache Instance => _instance ??= new();
+```
+
+Той не е безопасен. Два threads могат да видят `null` едновременно и всеки да създаде свой кеш. Когато създаването наистина трябва да се отложи, например защото кешът зарежда данни още в конструктора си, .NET има готов тип, `Lazy<T>`:
+
+```csharp
+private static readonly Lazy<InMemoryCache> _cache =
+    new(() => new InMemoryCache());
+
+public static InMemoryCache Instance => _cache.Value;
+```
+
+Кешът се създава при първото четене на `Value`. Ако няколко threads стигнат дотам едновременно, само един изпълнява `new InMemoryCache()`, а останалите получават същия обект.
+
+#### Запис и четене
+
+Един общ обект не стига. `Dictionary` не е направен за работа от няколко threads. Ето хиляда записа, разпределени между няколко threads:
+
+```csharp
+var cache = InMemoryCache.Instance;
+
+Parallel.For(0, 1000, i => cache.Set($"user:{i}", "Maria"));
+
+Console.WriteLine(cache.Count);
+```
+
+`Count` е ново свойство в `InMemoryCache`, което връща `_items.Count`. Програмата спира с грешка, най-често с тази:
+
+```text wrap
+System.InvalidOperationException: Operations that change non-concurrent collections must have exclusive access. A concurrent update was performed on this collection and corrupted its state. The collection's state is no longer correct.
+```
+
+Грешката не е гарантирана и не е винаги една и съща. Зависи от това как ще се разминат threads, затова едно успешно пускане не доказва, че кодът е верен. Същото важи и за четенето: `Get()` не е безопасен, докато друг thread записва.
+
+За това .NET има `ConcurrentDictionary` от `System.Collections.Concurrent`. Сменя се само полето:
+
+```csharp
+private readonly ConcurrentDictionary<string, string> _items =
+    new();
+```
+
+Програмата отпечатва:
+
+```text
+1000
+```
+
+#### Зареждане на липсваща стойност
+
+Кешът обикновено се ползва така: провери дали стойността я има и ако я няма, зареди я и я запиши. С `Get()` и `Set()` това са две отделни извиквания и между тях друг thread може да направи същото. `ConcurrentDictionary` има метод, който прави проверката и записа като едно действие:
+
+```csharp
+public string GetOrAdd(string key, Func<string> load) =>
+    _items.GetOrAdd(key, _ => load());
+```
+
+В кеша остава една стойност, колкото и threads да я поискат едновременно. Има една уловка: при едновременни заявки `load` може да се извика повече от веднъж, макар че се записва само един резултат. Ако зареждането е скъпо, това има значение.
+
+### Обратната страна
+
+Singleton е удобен, защото `InMemoryCache.Instance` се вижда отвсякъде. От същото идват и недостатъците му.
+
+**Тестовете си пречат.** Кешът е един за цялата програма и никой не може да създаде нов. Стойност, която един тест е оставил в него, се намира от следващия. Дали той ще мине, зависи от това кой тест е бил преди него.
+
+**Зависимостите се скриват.** Всеки метод може да извика `InMemoryCache.Instance.Get(...)` направо. От конструктора на класа не личи, че той зависи от кеша. Разбираш го чак когато прочетеш методите му.
+
+**„Един“ значи един в процеса.** Кешът живее в паметта на работещата програма. След рестарт е празен. Ако приложението работи на два сървъра, всеки има свой кеш и стойност, обновена на единия, остава стара на другия. Когато кешът трябва да е общ, той е извън процесите, например в Redis.
+
+### Същото с dependency injection
+
+В ASP.NET Core Singleton рядко се пише на ръка. Обектите там се създават от контейнера за **dependency injection** (DI), а на него можеш да кажеш, че от даден клас искаш само един обект:
+
+```csharp
+builder.Services.AddSingleton<InMemoryCache>();
+```
+
+`AddSingleton` казва на контейнера да създаде един кеш и да подава него на всеки клас, който поиска `InMemoryCache` през конструктора си. Самият `InMemoryCache` е обикновен клас с публичен конструктор, без `Instance`. `ConcurrentDictionary` остава, защото и тук заявките идват от много threads. В приложението кешът е един, защото така е регистриран, а във всеки тест пишеш `new InMemoryCache()` и започваш с празен кеш.
+
+ASP.NET Core има и готов кеш: `builder.Services.AddMemoryCache()` регистрира `IMemoryCache`, също като един обект за цялото приложение.
+
+### Обобщение
+
+- **Singleton** е клас, който сам създава единствения си обект и не позволява втори. При нас това е `InMemoryCache` с `private` конструктор и статично свойство `Instance`.
+- В C# най-краткият безопасен запис е `Instance { get; } = new();`. **`Lazy<T>`** ти трябва само когато създаването е скъпо и искаш да го отложиш.
+- Един обект не прави методите си безопасни за много threads. При кеша това е работа на `ConcurrentDictionary`.
+- Цената е, че тестовете споделят един обект, а зависимостта от него не се вижда в конструкторите.
+- В приложение с DI регистрирай обикновен клас с **`AddSingleton`**, вместо да пишеш Singleton на ръка.
+- „Един“ значи един в процеса. На два сървъра кешовете са два.
+
+Останалите patterns са в [каталога](/design-patterns/). Уроците не зависят един от друг, затова продължи с който ти трябва.

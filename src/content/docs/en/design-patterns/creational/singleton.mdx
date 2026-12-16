@@ -1,0 +1,225 @@
+---
+title: Singleton
+description: Two parts of an application each create a cache, and what is stored in one is not found in the other. We make the cache a Singleton, run it with many threads and compare it with AddSingleton in ASP.NET Core.
+---
+
+import CacheDiagram from '../../../../../components/patterns/CacheDiagram.astro';
+
+## In short
+
+Singleton is a creational pattern that guarantees that only one object of a class exists. Instead of every part of the code creating its own object with `new`, the class creates the only object itself and hands it out through a static property. Its constructor is `private`, so a second object cannot be created outside the class. This way all the code works with one and the same object.
+
+For example, we have a class `InMemoryCache` with a `private` constructor and a static property `Instance`.
+
+```csharp
+class InMemoryCache
+{
+    private InMemoryCache()
+    {
+    }
+
+    public static InMemoryCache Instance { get; } = new();
+}
+```
+
+Every read of `InMemoryCache.Instance` returns one and the same object, and `new InMemoryCache()` outside the class does not compile.
+
+```csharp
+var first = InMemoryCache.Instance;
+var second = InMemoryCache.Instance;
+
+Console.WriteLine(ReferenceEquals(first, second)); // True
+```
+
+## Singleton pattern in depth
+
+An in-memory cache keeps in memory the data that is slow to get, for example from a database, so that it is not loaded on every request. It only makes sense if the whole application uses one and the same cache.
+
+### Without Singleton
+
+Without the pattern `InMemoryCache` is an ordinary class and every part of the code creates its own object:
+
+```csharp
+var first = new InMemoryCache();
+var second = new InMemoryCache();
+
+first.Set("user:42", "Maria");
+
+Console.WriteLine(second.Get("user:42") ?? "not found");
+
+class InMemoryCache
+{
+    private readonly Dictionary<string, string> _items = new();
+
+    public void Set(string key, string value) =>
+        _items[key] = value;
+
+    public string? Get(string key) =>
+        _items.TryGetValue(key, out var value) ? value : null;
+}
+```
+
+The program prints:
+
+```text
+not found
+```
+
+The value was stored through `first`, and `second` does not find it. Every `new InMemoryCache()` creates a separate cache with its own `_items` dictionary. The two parts of the program load the same data twice and keep it in memory twice, and a change in one cache does not reach the other.
+
+The simplest solution is to create the cache in one place and pass it to everyone who uses it. It relies on attention, though: nothing stops someone from writing `new InMemoryCache()` in another file, and the code will still compile.
+
+### With Singleton
+
+Singleton moves the rule into the class itself. `InMemoryCache` creates its only object itself and does not allow a second one:
+
+```csharp
+var first = InMemoryCache.Instance;
+var second = InMemoryCache.Instance;
+
+first.Set("user:42", "Maria");
+
+Console.WriteLine(second.Get("user:42") ?? "not found");
+
+class InMemoryCache
+{
+    private readonly Dictionary<string, string> _items = new();
+
+    private InMemoryCache()
+    {
+    }
+
+    public static InMemoryCache Instance { get; } = new();
+
+    public void Set(string key, string value) =>
+        _items[key] = value;
+
+    public string? Get(string key) =>
+        _items.TryGetValue(key, out var value) ? value : null;
+}
+```
+
+The program prints:
+
+```text
+Maria
+```
+
+There are two important things in the class:
+
+- **The constructor is `private`.** Outside the class nobody can write `new InMemoryCache()`.
+- **The only object is in `Instance`.** The property is `static`, so it is read through the class name: `InMemoryCache.Instance`. .NET runs `= new()` only once, and because the property has no `set`, the object cannot be swapped for another.
+
+An attempt to create a second cache outside the class stops at compile time:
+
+```text wrap
+error CS0122: 'InMemoryCache.InMemoryCache()' is inaccessible due to its protection level
+```
+
+`Instance` has one trap. `Instance { get; } = new();` creates the object once and keeps it. `Instance => new();` looks almost the same, but it creates a new cache on every read, and the program prints `not found` again.
+
+<CacheDiagram />
+
+### Many threads at once
+
+In a web application requests are handled by different threads and reach the cache at the same time. Then something can go wrong in three places: when the cache is created, when it is written to and when a missing value is loaded.
+
+#### Creating the cache
+
+In our code it is safe. .NET guarantees that `= new()` on a static property runs only once, no matter how many threads read `Instance` at the same time.
+
+In other people's code you will often meet a different version, in which the object is created the first time it is asked for:
+
+```csharp
+// Unsafe when two threads arrive together.
+private static InMemoryCache? _instance;
+public static InMemoryCache Instance => _instance ??= new();
+```
+
+It is not safe. Two threads can see `null` at the same time and each one can create its own cache. When the creation really has to be postponed, for example because the cache loads data in its constructor, .NET has a ready-made type, `Lazy<T>`:
+
+```csharp
+private static readonly Lazy<InMemoryCache> _cache =
+    new(() => new InMemoryCache());
+
+public static InMemoryCache Instance => _cache.Value;
+```
+
+The cache is created on the first read of `Value`. If several threads get there at the same time, only one runs `new InMemoryCache()`, and the rest receive the same object.
+
+#### Writing and reading
+
+One shared object is not enough. `Dictionary` is not made for use from several threads. Here are a thousand writes spread across several threads:
+
+```csharp
+var cache = InMemoryCache.Instance;
+
+Parallel.For(0, 1000, i => cache.Set($"user:{i}", "Maria"));
+
+Console.WriteLine(cache.Count);
+```
+
+`Count` is a new property in `InMemoryCache` that returns `_items.Count`. The program stops with an error, most often this one:
+
+```text wrap
+System.InvalidOperationException: Operations that change non-concurrent collections must have exclusive access. A concurrent update was performed on this collection and corrupted its state. The collection's state is no longer correct.
+```
+
+The error is not guaranteed, and it is not always the same one. It depends on how the threads happen to interleave, so one successful run does not prove that the code is correct. The same goes for reading: `Get()` is not safe while another thread is writing.
+
+For this .NET has `ConcurrentDictionary` from `System.Collections.Concurrent`. Only the field changes:
+
+```csharp
+private readonly ConcurrentDictionary<string, string> _items =
+    new();
+```
+
+The program prints:
+
+```text
+1000
+```
+
+#### Loading a missing value
+
+A cache is usually used like this: check whether the value is there, and if it is not, load it and store it. With `Get()` and `Set()` these are two separate calls, and between them another thread can do the same. `ConcurrentDictionary` has a method that does the check and the write as one action:
+
+```csharp
+public string GetOrAdd(string key, Func<string> load) =>
+    _items.GetOrAdd(key, _ => load());
+```
+
+One value stays in the cache, no matter how many threads ask for it at the same time. There is one catch: with simultaneous requests `load` can be called more than once, although only one result is stored. If loading is expensive, this matters.
+
+### The flip side
+
+Singleton is convenient because `InMemoryCache.Instance` is visible from everywhere. Its drawbacks come from the same thing.
+
+**Tests get in each other's way.** The cache is one for the whole program and nobody can create a new one. A value that one test left in it is found by the next one. Whether that test passes depends on which test ran before it.
+
+**Dependencies are hidden.** Any method can call `InMemoryCache.Instance.Get(...)` directly. The constructor of the class does not show that it depends on the cache. You find out only when you read its methods.
+
+**"One" means one per process.** The cache lives in the memory of the running program. After a restart it is empty. If the application runs on two servers, each one has its own cache, and a value updated on one stays stale on the other. When the cache has to be shared, it lives outside the processes, for example in Redis.
+
+### The same with dependency injection
+
+In ASP.NET Core a Singleton is rarely written by hand. Objects there are created by the **dependency injection** (DI) container, and you can tell it that you want only one object of a given class:
+
+```csharp
+builder.Services.AddSingleton<InMemoryCache>();
+```
+
+`AddSingleton` tells the container to create one cache and pass it to every class that asks for `InMemoryCache` through its constructor. `InMemoryCache` itself is an ordinary class with a public constructor, without `Instance`. `ConcurrentDictionary` stays, because here too requests come from many threads. In the application the cache is one because that is how it is registered, and in every test you write `new InMemoryCache()` and start with an empty cache.
+
+ASP.NET Core also has a ready-made cache: `builder.Services.AddMemoryCache()` registers `IMemoryCache`, also as one object for the whole application.
+
+### Summary
+
+- **Singleton** is a class that creates its only object itself and does not allow a second one. For us this is `InMemoryCache` with a `private` constructor and a static property `Instance`.
+- In C# the shortest safe form is `Instance { get; } = new();`. You need **`Lazy<T>`** only when the creation is expensive and you want to postpone it.
+- One object does not make its methods safe for many threads. For the cache that is the job of `ConcurrentDictionary`.
+- The price is that tests share one object, and the dependency on it does not show in constructors.
+- In an application with DI, register an ordinary class with **`AddSingleton`** instead of writing a Singleton by hand.
+- "One" means one per process. On two servers there are two caches.
+
+The rest of the patterns are in the [catalog](/en/design-patterns/). The lessons do not depend on each other, so continue with whichever one you need.

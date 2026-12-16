@@ -1,0 +1,79 @@
+---
+const en = Astro.locals.starlightRoute.locale === 'en';
+const diagrams = [
+	{
+		outbox: false,
+		title: en ? 'Two writes to two systems' : 'Два записа в две системи',
+		result: en ? 'The row is saved and the message is lost. Nothing ties the two together.' : 'Редът е записан, а съобщението е загубено. Нищо не ги връзва.',
+	},
+	{
+		outbox: true,
+		title: en ? 'One write, then delivery' : 'Един запис, после доставка',
+		result: en ? 'Both rows go in with one transaction. The relay delivers the message later.' : 'Двата реда влизат с една транзакция. Изпращачът доставя съобщението по-късно.',
+	},
+];
+---
+
+<div class="comparison not-content">
+	{diagrams.map(({ outbox, title, result }) => (
+		<figure class:list={{ outbox }}>
+			<figcaption>{title}</figcaption>
+			<svg viewBox="0 0 296 170" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+				<g transform={outbox ? undefined : 'translate(0 20)'}>
+					<rect x="10" y="6" width="120" height="28" rx="7" stroke="var(--tone)" fill="var(--sl-color-bg)" />
+					<text x="70" y="25">Program</text>
+					<rect x="183" y="6" width="100" height="28" rx="7" stroke="var(--tone)" fill="var(--sl-color-bg)" />
+					<text x="233" y="25">Sender</text>
+					<path stroke="var(--tone)" d="M70 34v20m-5-6 5 6 5-6" />
+					<rect x="6" y="56" width="128" height={outbox ? 108 : 68} rx="10" fill="var(--sl-color-bg)" />
+					<text x="70" y="76" class="db">ShopDb</text>
+					<rect x="20" y="86" width="100" height="28" rx="7" stroke="var(--tone)" />
+					<text x="70" y="105">Orders</text>
+					{outbox ? (
+						<>
+							<rect x="20" y="124" width="100" height="28" rx="7" stroke="var(--tone)" fill="var(--co-surface-2)" />
+							<text x="70" y="143">Outbox</text>
+							<rect x="13" y="80" width="114" height="78" rx="9" stroke="var(--tone)" stroke-dasharray="5 4" />
+							<path stroke="var(--tone)" d="M120 138h50m-6-5 6 5-6 5" />
+							<rect x="172" y="124" width="122" height="28" rx="7" stroke="var(--tone)" fill="var(--sl-color-bg)" />
+							<text x="233" y="143">SendPending()</text>
+							<path stroke="var(--tone)" d="M233 124V36m-5 6 5-6 5 6" />
+						</>
+					) : (
+						<>
+							<path stroke="var(--tone)" stroke-dasharray="4 4" d="M130 20h16M168 20h8" />
+							<path stroke="var(--tone)" d="M175 15l6 5-6 5" />
+							<path stroke="var(--co-red)" d="M151 14l12 12m0-12-12 12" />
+						</>
+					)}
+				</g>
+			</svg>
+			<p>{result}</p>
+		</figure>
+	))}
+</div>
+
+<style>
+	.comparison {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+		gap: 1rem;
+		margin-block: 1.5rem;
+	}
+	figure {
+		--tone: var(--sl-color-gray-3);
+		margin: 0;
+		padding: 1rem;
+		border: 1px solid var(--sl-color-hairline);
+		border-radius: 1rem;
+		background: var(--co-surface);
+		text-align: center;
+	}
+	.outbox { --tone: var(--co-accent-text); }
+	figcaption { font-size: 1rem; font-weight: 800; }
+	.outbox figcaption { color: var(--tone); }
+	svg { width: 100%; max-width: 22rem; margin: 0.5rem auto; display: block; }
+	text { text-anchor: middle; font: 600 13px var(--sl-font-mono); stroke: none; fill: currentColor; }
+	.db { font-size: 14px; }
+	p { font-size: 0.875rem; margin: 0; }
+</style>

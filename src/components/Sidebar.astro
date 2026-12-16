@@ -2,6 +2,8 @@
 import Default from '@astrojs/starlight/components/Sidebar.astro';
 import CourseProgress from './CourseProgress.astro';
 import HeaderLinks from './HeaderLinks.astro';
+import PatternSidebar from './patterns/PatternSidebar.astro';
+import { patternsHome } from '../patterns';
 import { courseOf, slugOf } from '../courses';
 
 const { siteTitleHref, id, locale } = Astro.locals.starlightRoute;
@@ -17,4 +19,4 @@ const course = courseOf(slugOf(id, locale));
 	<div class="hf-course__tools md:sl-hidden"><HeaderLinks /></div>
 </div>
 
-<Default><slot /></Default>
+{course?.id === patternsHome ? <PatternSidebar /> : <Default><slot /></Default>}

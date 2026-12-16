@@ -16,6 +16,8 @@
   "course.title": "AI Agents Course",
   "python.title": "Python for .NET Developers",
   "python.description": "Learn Python through what you already know from C# and .NET.",
+  "patterns.title": "Design Patterns in C#",
+  "patterns.description": "Learn when a pattern simplifies your code and when it only adds classes.",
   "header.linksLabel": "More links",
   "header.switchLanguageLabel": "BG",
   "header.switchLanguageTitle": "Българска версия",

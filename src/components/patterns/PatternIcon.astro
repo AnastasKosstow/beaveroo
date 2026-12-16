@@ -1,0 +1,107 @@
+---
+import type { Pattern } from '../../patterns';
+
+interface Props { name: Pattern }
+
+// Each sketch has a wire layer and a highlighted part, drawn on the same 64 × 48 grid.
+const sketches: Record<Pattern, [string, string]> = {
+	Singleton: [
+		'M8 9h5l9 9m-14 21h5l9-9M56 9h-5l-9 9m14 21h-5l-9-9M3 6h6v6H3zM3 36h6v6H3zM55 6h6v6h-6zM55 36h6v6h-6z',
+		'M32 9l13 7v16l-13 7-13-7V16zM19 16l13 8 13-8M32 24v15',
+	],
+	'Factory Method': [
+		'M5 11h23v26H5zM10 17h7m-7 6h12m-12 6h4M28 24h11m-4-4 4 4-4 4',
+		'M51 13l10 6v11l-10 6-10-6V19zM41 19l10 6 10-6M51 25v11',
+	],
+	'Abstract Factory': [
+		'M5 16h15v16H5zM20 24h8V11h8M28 24v13h8M41 5h11v11H41zM55 5h5v11h-5z',
+		'M46 30a7 7 0 1 0 .01 14A7 7 0 0 0 46 30zM58 32l4 5-4 5-4-5z',
+	],
+	Builder: [
+		'M9 31l23 10 23-10v6L32 47 9 37zM9 21l23 10 23-10v6L32 37 9 27zM32 31v15',
+		'M9 11 32 1l23 10-23 10zM9 11v6l23 10 23-10v-6M32 21v6',
+	],
+	Prototype: [
+		'M7 4h21l7 7v21H7zM28 4v8h7M13 13h6m-6 6h11m15-13h12v7m-4-4 4 4 4-4',
+		'M28 17h21l7 7v20H28zM49 17v8h7M34 26h6m-6 6h11m-11 6h8',
+	],
+	Adapter: [
+		'M3 14h13v20H3zM16 19h9m-9 10h9m15-5h7M47 14h8l6 10-6 10h-8z',
+		'M24 10h10l7 14-7 14H24zM30 18v12',
+	],
+	Bridge: [
+		'M4 4h17v12H4zM4 32h17v12H4zM12 16v16M43 4h17v12H43zM43 32h17v12H43zM51 16v16',
+		'M12 21h40v6H12zM27 21v6m10-6v6',
+	],
+	Composite: [
+		'M32 14v8H10v10m22-10h22v10M32 22v10M4 32h12v11H4zM26 32h12v11H26zM48 32h12v11H48z',
+		'M22 3h20v12H22zM28 9h8',
+	],
+	Decorator: [
+		'M23 15h18v18H23zM29 21h6v6h-6zM18 7H9v34h46V31',
+		'M16 9h32v30H16zM48 2l2 5 6 2-6 2-2 6-2-6-6-2 6-2z',
+	],
+	Facade: [
+		'M4 19h10v10H4zM14 24h9m13 0h7V8h6m-6 16h6m-6 0v16h6M49 3h11v10H49zM49 19h11v10H49zM49 35h11v10H49z',
+		'M23 6h13v36H23zM28 20v8',
+	],
+	Flyweight: [
+		'M4 4h15v10H4zM25 4h14v10H25zM45 4h15v10H45zM11 14v8l21 8 21-8v-8M32 14v16',
+		'M20 31l12-5 12 5v9l-12 5-12-5zM20 31l12 6 12-6M32 37v8',
+	],
+	Proxy: [
+		'M3 17h11v14H3zM14 24h9m17 0h9M49 14h12v20H49zM53 20h4m-4 6h4',
+		'M32 7 44 12v10q0 12-12 19-12-7-12-19V12zM26 23l4 4 8-9',
+	],
+	'Chain of Responsibility': [
+		'M4 6h14v12H4zM18 12h13v6m-4-4 4 4 4-4m-3 16v6h14m-4-4 4 4-4 4M47 30h13v12H47z',
+		'M24 18h16v12H24zM29 24h6',
+	],
+	Command: [
+		'M3 10h12v28H3zM15 24h8m18 0h8m-4-4 4 4-4 4M49 10h12v28H49z',
+		'M23 10h18v28H23zM29 18l7 6-7 6z',
+	],
+	Iterator: [
+		'M3 18h12v17H3zM33 18h12v17H33zM48 18h12v17H48zM9 13V8h31m-4-4 4 4-4 4',
+		'M18 18h12v17H18zM24 37l-5 7h10z',
+	],
+	Mediator: [
+		'M3 4h12v10H3zM49 4h12v10H49zM3 34h12v10H3zM49 34h12v10H49zM15 12l10 7m14 0 10-7M15 36l10-7m14 0 10 7',
+		'M32 14a10 10 0 1 0 .01 20A10 10 0 0 0 32 14zM28 24h8m-4-4v8',
+	],
+	Memento: [
+		'M10 20A20 20 0 1 1 13 34M4 13l6 8 9-6',
+		'M30 11a13 13 0 1 0 .01 26A13 13 0 0 0 30 11zM30 16v9l7 4',
+	],
+	Observer: [
+		'M41 3h17v10H41zM41 19h17v10H41zM41 35h17v10H41zM24 19 36 8m-4 0h4v4M24 24h12m-3-3 3 3-3 3M24 29l12 11m-4 0h4v-4',
+		'M14 14a10 10 0 1 0 .01 20A10 10 0 0 0 14 14zM11 24h6',
+	],
+	State: [
+		'M13 16a8 8 0 1 0 .01 16A8 8 0 0 0 13 16zM14 11q18-14 36 0m-1-6 1 6-6 1M50 37q-18 14-36 0m1 6-1-6 6-1',
+		'M51 16a8 8 0 1 0 .01 16A8 8 0 0 0 51 16zM47 24l3 3 5-6',
+	],
+	Strategy: [
+		'M4 18h12v12H4zM16 24h7V8h28m-4-4 4 4-4 4M23 24v16h28m-4-4 4 4-4 4',
+		'M17 22h29v-6l13 8-13 8v-6H17z',
+	],
+	'Template Method': [
+		'M12 3h40v42H12zM19 10h25m-25 5h13M19 34h25m-25 5h13',
+		'M7 19h50v11H7zM16 24h10m5 0h3m5 0h8',
+	],
+	Visitor: [
+		'M4 31h12v12H4zM31 30l8 13H23zM53 30a7 7 0 1 0 .01 14A7 7 0 0 0 53 30zM10 25V13h43v12m-4-4 4 4 4-4',
+		'M21 4h20v17H21zM31 21v6M26 12l4 4 6-7',
+	],
+	Outbox: [
+		'M4 5h28v38H4zM4 15h28M36 29h11m-4-4 4 4-4 4M51 21h9v16h-9z',
+		'M9 22h18v14H9zM9 22l9 7 9-7',
+	],
+};
+const [wires, part] = sketches[Astro.props.name];
+---
+
+<svg viewBox="0 0 64 48" width="64" height="48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+	<path d={wires} />
+	<path d={part} stroke="var(--ink)" fill="var(--ink)" fill-opacity=".22" />
+</svg>

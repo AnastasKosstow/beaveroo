@@ -1,0 +1,75 @@
+---
+const en = Astro.locals.starlightRoute.locale === 'en';
+const diagrams = [
+	{
+		outside: false,
+		title: en ? 'The algorithms live in the class' : 'Алгоритмите са в класа',
+		result: en ? 'A new algorithm changes the Runner class.' : 'Нов алгоритъм променя класа Runner.',
+		parts: ['mode == "console"', 'mode == "file"'],
+	},
+	{
+		outside: true,
+		title: en ? 'The algorithm comes from outside' : 'Алгоритъмът идва отвън',
+		result: en ? 'A new algorithm is a new class. Runner stays the same.' : 'Нов алгоритъм е нов клас. Runner остава същият.',
+		parts: ['ConsoleProcessor', 'FileProcessor'],
+	},
+];
+---
+
+<div class="comparison not-content">
+	{diagrams.map(({ outside, title, result, parts }) => (
+		<figure class:list={{ outside }}>
+			<figcaption>{title}</figcaption>
+			<svg viewBox="0 0 312 170" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none">
+				{outside ? (
+					<>
+						<rect x="6" y="25" width="116" height="120" rx="10" fill="var(--sl-color-bg)" />
+						<text x="64" y="52" class="owner">Runner</text>
+						<rect x="14" y="68" width="100" height="34" rx="7" stroke="var(--tone)" stroke-dasharray="5 4" />
+						<text x="64" y="90">IProcessor</text>
+						<path stroke="var(--sl-color-gray-3)" stroke-dasharray="4 4" d="M114 85H134V55H153" />
+						<path stroke="var(--tone)" d="M114 85H134V115H153" />
+						<circle cx="114" cy="85" r="3.5" stroke="none" fill="var(--tone)" />
+					</>
+				) : (
+					<>
+						<rect x="50" y="20" width="212" height="130" rx="10" fill="var(--sl-color-bg)" />
+						<text x="156" y="46" class="owner">Runner</text>
+					</>
+				)}
+				{parts.map((part, i) => (
+					<g transform={outside ? `translate(228 ${55 + i * 60})` : `translate(156 ${78 + i * 42})`}>
+						<rect x="-75" y="-15" width="150" height="30" rx="7" stroke="var(--tone)" fill={outside && i === 1 ? 'var(--co-surface-2)' : 'var(--sl-color-bg)'} />
+						<text y="5">{part}</text>
+					</g>
+				))}
+			</svg>
+			<p>{result}</p>
+		</figure>
+	))}
+</div>
+
+<style>
+	.comparison {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+		gap: 1rem;
+		margin-block: 1.5rem;
+	}
+	figure {
+		--tone: var(--sl-color-gray-3);
+		margin: 0;
+		padding: 1rem;
+		border: 1px solid var(--sl-color-hairline);
+		border-radius: 1rem;
+		background: var(--co-surface);
+		text-align: center;
+	}
+	.outside { --tone: var(--co-accent-text); }
+	figcaption { font-size: 1rem; font-weight: 800; }
+	.outside figcaption { color: var(--tone); }
+	svg { width: 100%; max-width: 22rem; margin: 0.5rem auto; display: block; }
+	text { text-anchor: middle; font: 600 13px var(--sl-font-mono); stroke: none; fill: currentColor; }
+	.owner { font-size: 14px; }
+	p { font-size: 0.875rem; margin: 0; }
+</style>

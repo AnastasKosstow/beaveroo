@@ -13,6 +13,7 @@ Beaveroo is a platform for courses for .NET developers. A course is a folder of 
 - [Courses](#courses)
   - [AI Agents](#ai-agents)
   - [Python for .NET Developers](#python-for-net-developers)
+  - [Design Patterns in C#](#design-patterns-in-c)
 - [Stack](#stack)
 - [Local development](#local-development)
 - [Add a course](#Add-a-course)
@@ -48,6 +49,12 @@ Python for people who already program in C#. It does not explain what a variable
 | [FROM LINQ TO COMPREHENSIONS](https://beaveroo.tech/python-for-dotnet/unit-3/linq-to-comprehensions/) | Lesson 03: list, dict and set comprehensions, generator expressions, the aggregates with `key`, sorting and grouping. |
 
 Each lesson shows the reader's progress in percent. It is kept in the browser's `localStorage`, so there are no accounts. See [Track progress](#track-progress).
+
+### Design Patterns in C#
+
+The [course introduction and catalog](https://beaveroo.tech/design-patterns/) group the patterns by purpose: the 22 GoF patterns under Creational, Structural and Behavioral, and a fourth group, Architectural, for patterns that sit between separate systems. Every pattern lesson is standalone and reads like an article: it has two top-level sections, "In short" (what kind of pattern it is, which problem it solves and how, optionally with a minimal generic example) and "<Pattern> pattern in depth" (the worked example), shows the code and its output without project setup steps, and does not link to, continue from or rely on the code and explanations of another lesson. [Singleton](https://beaveroo.tech/design-patterns/creational/singleton/) introduces an `InMemoryCache` class in "In short" and continues with the same class in depth: two separate caches, the Singleton version, access from many threads and .NET dependency injection. [Strategy](https://beaveroo.tech/design-patterns/behavioral/strategy/) introduces an `IProcessor` interface with two implementations in "In short" and continues with the same classes in depth: the version with an `if`, the version with Strategy, who chooses the implementation, keyed services and lambdas. [Outbox](https://beaveroo.tech/design-patterns/architectural/outbox/) introduces an `Orders` table and an `Outbox` table in "In short" and continues with the same tables in depth: the version that saves and sends right away, the full program with EF Core and SQLite, a relay that survives an outage of the other system, and why a message can arrive twice.
+
+The catalog and sidebar share `src/patterns.ts`. To publish a pattern, add the two MDX files under `design-patterns/<category>/` and add its relative slug to `published` there. A pattern that is not in the list yet also needs a sketch in `PatternIcon.astro`. Only published lessons become links and participate in pagination.
 
 ## Stack
 
